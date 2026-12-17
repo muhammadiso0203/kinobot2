@@ -81,14 +81,16 @@ Keyin serverda boshqarish:
 
 | Buyruq | Vazifasi |
 |---|---|
-| `kinobot status` | Holati va oxirgi yozuvlar |
-| `kinobot update` | GitHub'dan yangilash (baza va token saqlanadi) |
-| `kinobot restart` | Qayta yoqish |
-| `kinobot stop` / `kinobot start` | To'xtatish / yoqish |
-| `kinobot token` | Token yoki admin ID ni almashtirish |
+| `kinobot2 status` | Holati va oxirgi yozuvlar |
+| `kinobot2 update` | GitHub'dan yangilash (baza va token saqlanadi) |
+| `kinobot2 restart` | Qayta yoqish |
+| `kinobot2 stop` / `kinobot2 start` | To'xtatish / yoqish |
+| `kinobot2 token` | Token yoki admin ID ni almashtirish |
 
 Windows'dan shularning o'zini `server.bat` menyusi orqali ham qilish mumkin. Baza (kinolar, kanallar, foydalanuvchilar)
 GitHub'da yo'q, uni kompyuterdan ko'chirish uchun: `server.bat` → **6**.
+
+Hamma narsa `kinobot2` nomi bilan alohida turadi (`/opt/kinobot2`), serverdagi boshqa botlarga tegmaydi.
 
 Bot bir vaqtda faqat **bitta** joyda ishlasin: serverga qo'ygach `start.bat` ni ochmang, aks holda Telegram
 "Conflict" xatosini beradi.

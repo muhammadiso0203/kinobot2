@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Kino bot - server
+title Kino bot 2 - server
 cd /d "%~dp0"
 set "IP="
 set "LOGIN="
@@ -59,27 +59,27 @@ echo.
 echo Server paroli so'raladi. Yozganingizda ekranda ko'rinmaydi, bu normal.
 echo Birinchi safar bot tokeni va ID raqamingiz ham so'raladi.
 echo.
-ssh -t %SSHOPT% %LOGIN%@%IP% "S=; [ $(id -u) = 0 ] || S=sudo; if command -v kinobot >/dev/null; then kinobot update; else command -v git >/dev/null || { $S apt-get update -qq; $S apt-get install -y -qq git; }; { [ -d ~/kinobot2 ] && git -C ~/kinobot2 pull --ff-only || git clone %REPO% ~/kinobot2; } && bash ~/kinobot2/server_install.sh; fi"
+ssh -t %SSHOPT% %LOGIN%@%IP% "S=; [ $(id -u) = 0 ] || S=sudo; if command -v kinobot2 >/dev/null; then kinobot2 update; else command -v git >/dev/null || { $S apt-get update -qq; $S apt-get install -y -qq git; }; { [ -d ~/kinobot2 ] && git -C ~/kinobot2 pull --ff-only || git clone %REPO% ~/kinobot2; } && bash ~/kinobot2/server_install.sh; fi"
 if errorlevel 1 goto failed
 goto menu
 
 :status
-ssh -t %SSHOPT% %LOGIN%@%IP% "kinobot status"
+ssh -t %SSHOPT% %LOGIN%@%IP% "kinobot2 status"
 if errorlevel 1 goto failed
 goto menu
 
 :restart
-ssh -t %SSHOPT% %LOGIN%@%IP% "kinobot restart"
+ssh -t %SSHOPT% %LOGIN%@%IP% "kinobot2 restart"
 if errorlevel 1 goto failed
 goto menu
 
 :stop
-ssh -t %SSHOPT% %LOGIN%@%IP% "kinobot stop"
+ssh -t %SSHOPT% %LOGIN%@%IP% "kinobot2 stop"
 if errorlevel 1 goto failed
 goto menu
 
 :token
-ssh -t %SSHOPT% %LOGIN%@%IP% "kinobot token"
+ssh -t %SSHOPT% %LOGIN%@%IP% "kinobot2 token"
 if errorlevel 1 goto failed
 goto menu
 
@@ -110,7 +110,7 @@ if errorlevel 1 (
   goto failed
 )
 del "%PACK%" >nul 2>&1
-ssh -t %SSHOPT% %LOGIN%@%IP% "umask 077; rm -rf ~/kb_data; mkdir ~/kb_data; tar -xzf ~/kinobot_data.tgz -C ~/kb_data; kinobot data ~/kb_data; R=$?; rm -rf ~/kb_data ~/kinobot_data.tgz; exit $R"
+ssh -t %SSHOPT% %LOGIN%@%IP% "umask 077; rm -rf ~/kb_data; mkdir ~/kb_data; tar -xzf ~/kinobot_data.tgz -C ~/kb_data; kinobot2 data ~/kb_data; R=$?; rm -rf ~/kb_data ~/kinobot_data.tgz; exit $R"
 if errorlevel 1 goto failed
 goto menu
 

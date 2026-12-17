@@ -8,7 +8,10 @@ set -euo pipefail
 umask 022
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
-DIR=/opt/kinobot
+NAME=kinobot2            # xizmat, foydalanuvchi va buyruq nomi
+DIR=/opt/$NAME
+UNIT=/etc/systemd/system/$NAME.service
+CTL=/usr/local/bin/$NAME
 die() { echo; echo "XATO: $*"; exit 1; }
 
 [ "$(id -u)" = 0 ] || exec sudo bash "$0" "$@"
@@ -43,7 +46,7 @@ except Exception:
     echo "  Faqat raqam yozing, masalan 123456789. ID ni @userinfobot dan olasiz."
   done
   (umask 077; printf 'BOT_TOKEN=%s\nADMIN_IDS=%s\n' "$token" "$ids" > "$DIR/.env.new")
-  chown root:kinobot "$DIR/.env.new"
+  chown root:"$NAME" "$DIR/.env.new"
   chmod 640 "$DIR/.env.new"
   mv -f "$DIR/.env.new" "$DIR/.env"
   echo "  Saqlandi."
@@ -53,18 +56,18 @@ except Exception:
 start_and_check() {
   local start
   start="$(date '+%Y-%m-%d %H:%M:%S')"
-  systemctl restart kinobot
+  systemctl restart "$NAME"
   for _ in $(seq 20); do
     sleep 1
-    if journalctl -u kinobot --since "$start" --no-pager -o cat | grep -q "Bot ishga tushdi"; then
+    if journalctl -u "$NAME" --since "$start" --no-pager -o cat | grep -q "Bot ishga tushdi"; then
       echo
       echo "TAYYOR! Bot serverda ishlayapti va server qayta yonsa ham o'zi yoqiladi."
       echo "Kompyuterda start.bat ni endi OCHMANG."
-      echo "Serverda boshqarish uchun:  kinobot"
+      echo "Serverda boshqarish uchun:  $NAME"
       exit 0
     fi
   done
-  journalctl -u kinobot -n 20 --no-pager -o cat
+  journalctl -u "$NAME" -n 20 --no-pager -o cat
   die "Bot ishga tushmadi. Yuqoridagi yozuvning rasmini yuboring."
 }
 
@@ -77,7 +80,7 @@ fi
 if [ "${1:-}" = data ]; then
   [ -d "$DIR/venv" ] || die "Bot hali o'rnatilmagan. Avval botni o'rnating."
   [ -f "${2:-}/kinobot.db" ] || die "Baza fayli topilmadi: ${2:-}/kinobot.db"
-  systemctl stop kinobot
+  systemctl stop "$NAME"
   if [ -f "$DIR/data/kinobot.db" ]; then
     OLD="$DIR/data/eski_$(date +%Y-%m-%d_%H-%M-%S)"
     mkdir "$OLD"
@@ -86,15 +89,29 @@ if [ "${1:-}" = data ]; then
   fi
   cp "$2"/kinobot.db* "$DIR/data/"
   rm -f "$DIR/data/kinobot.db-shm"
-  chown -R kinobot:kinobot "$DIR/data"
+  chown -R "$NAME:$NAME" "$DIR/data"
   echo "Baza ko'chirildi."
   start_and_check
 fi
 
-# Papka aynan /opt/kinobot bo'lsa, fayllar o'zining ustidan yozilib ketadi
-[ "$SRC" != "$DIR" ] || die "Botni /opt/kinobot ga emas, boshqa joyga yuklang, masalan: cd ~ && git clone ..."
+# Papka aynan $DIR bo'lsa, fayllar o'zining ustidan yozilib ketadi
+[ "$SRC" != "$DIR" ] || die "Botni $DIR ga emas, boshqa joyga yuklang, masalan: cd ~ && git clone ..."
 
 command -v apt-get >/dev/null || die "Bu server Ubuntu yoki Debian emas. Ubuntu 24.04 o'rnating."
+
+# Serverdagi boshqa botga tegmaslik: shu nomlar band bo'lsa, hech narsa yozmasdan to'xtaymiz.
+# .src fayli faqat shu o'rnatuvchi yaratgan papkada bo'ladi.
+if [ -e "$DIR" ] && [ ! -f "$DIR/.src" ] && [ -n "$(ls -A "$DIR" 2>/dev/null)" ]; then
+  die "$DIR papkasida boshqa dastur bor. Hech narsa o'zgartirilmadi."
+fi
+if [ -e "$UNIT" ] && ! grep -qx "WorkingDirectory=$DIR" "$UNIT"; then
+  die "$NAME nomli boshqa xizmat bor. Hech narsa o'zgartirilmadi."
+fi
+if [ -e "$CTL" ] && ! grep -qx "DIR=$DIR" "$CTL"; then
+  die "$NAME nomli boshqa buyruq bor. Hech narsa o'zgartirilmadi."
+fi
+mkdir -p "$DIR"
+printf '%s\n' "$SRC" > "$DIR/.src"
 
 echo "[1/5] Kerakli dasturlar..."
 export DEBIAN_FRONTEND=noninteractive
@@ -119,15 +136,13 @@ except Exception as e:
 PY
 
 echo "[3/5] Fayllar..."
-id kinobot >/dev/null 2>&1 || useradd --system --home-dir "$DIR" --shell /usr/sbin/nologin kinobot
-mkdir -p "$DIR"
+id "$NAME" >/dev/null 2>&1 || useradd --system --user-group --home-dir "$DIR" --shell /usr/sbin/nologin "$NAME"
 if [ ! -x "$DIR/venv/bin/python" ]; then python3 -m venv "$DIR/venv"; fi
 "$DIR/venv/bin/pip" install -q --disable-pip-version-check -r "$SRC/requirements.txt"
-systemctl stop kinobot 2>/dev/null || true
+systemctl stop "$NAME" 2>/dev/null || true
 rm -rf "$DIR/handlers"
 cp "$SRC"/*.py "$SRC/requirements.txt" "$SRC/server_install.sh" "$DIR/"
-printf '%s\n' "$SRC" > "$DIR/.src"
-install -m 755 "$SRC/server_ctl.sh" /usr/local/bin/kinobot
+install -m 755 "$SRC/server_ctl.sh" "$CTL"
 cp -r "$SRC/handlers" "$DIR/handlers"
 if [ -f "$DIR/data/kinobot.db" ]; then
   echo "      Serverdagi baza saqlab qolindi."
@@ -137,25 +152,27 @@ elif [ -f "$SRC/data/kinobot.db" ]; then
   echo "      Kompyuterdagi baza ko'chirildi."
 fi
 mkdir -p "$DIR/data"
-chown -R root:kinobot "$DIR"
-chown -R kinobot:kinobot "$DIR/data"
+chown -R root:"$NAME" "$DIR"
+chown -R "$NAME:$NAME" "$DIR/data"
 chmod 750 "$DIR" "$DIR/data"
 if [ -f "$DIR/.env" ]; then
+  chmod 640 "$DIR/.env"
   echo "      Serverdagi token saqlab qolindi."
 else
   ask_token
 fi
 
 echo "[4/5] Avtomatik ishga tushirish..."
-cat > /etc/systemd/system/kinobot.service <<UNIT
+cat > "$UNIT" <<UNIT
 [Unit]
-Description=Kino bot
+Description=Kino bot 2
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=0
 
 [Service]
-User=kinobot
+User=$NAME
+Group=$NAME
 WorkingDirectory=$DIR
 ExecStart=$DIR/venv/bin/python bot.py
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
@@ -170,7 +187,7 @@ PrivateTmp=true
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
-systemctl enable -q kinobot
+systemctl enable -q "$NAME"
 
 echo "[5/5] Tekshirish..."
 start_and_check
