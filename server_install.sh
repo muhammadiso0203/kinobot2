@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Kino botni serverga o'rnatadi yoki yangilaydi. server.bat o'zi ishga tushiradi.
+# Kino botni serverga o'rnatadi yoki yangilaydi (Ubuntu / Debian).
 # Serverdagi baza va token hech qachon ustidan yozilmaydi. Token shu yerda, serverning o'zida so'raladi.
 #   bash server_install.sh         - o'rnatish yoki yangilash
 #   bash server_install.sh token   - token va admin ID ni almashtirish
+#   bash server_install.sh data X  - X papkadagi bazani serverga qo'yish (eskisi saqlab qolinadi)
 set -euo pipefail
 umask 022
 
@@ -10,7 +11,7 @@ SRC="$(cd "$(dirname "$0")" && pwd)"
 DIR=/opt/kinobot
 die() { echo; echo "XATO: $*"; exit 1; }
 
-[ "$(id -u)" = 0 ] || die "root huquqi kerak."
+[ "$(id -u)" = 0 ] || exec sudo bash "$0" "$@"
 
 ask_token() {
   local token ids name
@@ -58,7 +59,8 @@ start_and_check() {
     if journalctl -u kinobot --since "$start" --no-pager -o cat | grep -q "Bot ishga tushdi"; then
       echo
       echo "TAYYOR! Bot serverda ishlayapti va server qayta yonsa ham o'zi yoqiladi."
-      echo "Endi kompyuterda start.bat ni OCHMANG."
+      echo "Kompyuterda start.bat ni endi OCHMANG."
+      echo "Serverda boshqarish uchun:  kinobot"
       exit 0
     fi
   done
@@ -71,6 +73,26 @@ if [ "${1:-}" = token ]; then
   ask_token
   start_and_check
 fi
+
+if [ "${1:-}" = data ]; then
+  [ -d "$DIR/venv" ] || die "Bot hali o'rnatilmagan. Avval botni o'rnating."
+  [ -f "${2:-}/kinobot.db" ] || die "Baza fayli topilmadi: ${2:-}/kinobot.db"
+  systemctl stop kinobot
+  if [ -f "$DIR/data/kinobot.db" ]; then
+    OLD="$DIR/data/eski_$(date +%Y-%m-%d_%H-%M-%S)"
+    mkdir "$OLD"
+    mv "$DIR"/data/kinobot.db* "$OLD/"
+    echo "Serverdagi eski baza saqlab qo'yildi: $OLD"
+  fi
+  cp "$2"/kinobot.db* "$DIR/data/"
+  rm -f "$DIR/data/kinobot.db-shm"
+  chown -R kinobot:kinobot "$DIR/data"
+  echo "Baza ko'chirildi."
+  start_and_check
+fi
+
+# Papka aynan /opt/kinobot bo'lsa, fayllar o'zining ustidan yozilib ketadi
+[ "$SRC" != "$DIR" ] || die "Botni /opt/kinobot ga emas, boshqa joyga yuklang, masalan: cd ~ && git clone ..."
 
 command -v apt-get >/dev/null || die "Bu server Ubuntu yoki Debian emas. Ubuntu 24.04 o'rnating."
 
@@ -104,6 +126,8 @@ if [ ! -x "$DIR/venv/bin/python" ]; then python3 -m venv "$DIR/venv"; fi
 systemctl stop kinobot 2>/dev/null || true
 rm -rf "$DIR/handlers"
 cp "$SRC"/*.py "$SRC/requirements.txt" "$SRC/server_install.sh" "$DIR/"
+printf '%s\n' "$SRC" > "$DIR/.src"
+install -m 755 "$SRC/server_ctl.sh" /usr/local/bin/kinobot
 cp -r "$SRC/handlers" "$DIR/handlers"
 if [ -f "$DIR/data/kinobot.db" ]; then
   echo "      Serverdagi baza saqlab qolindi."

@@ -4,6 +4,7 @@ title Kino bot - server
 cd /d "%~dp0"
 set "IP="
 set "LOGIN="
+set "REPO=https://github.com/muhammadiso0203/kinobot2.git"
 set "SSHOPT=-o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30"
 
 where ssh >nul 2>&1
@@ -30,12 +31,14 @@ echo.
 echo ==================================================
 echo   Server: %LOGIN%@%IP%
 echo ==================================================
-echo   1 - Botni serverga o'rnatish yoki yangilash
+echo   1 - GitHub'dan o'rnatish yoki yangilash
 echo   2 - Holati va oxirgi yozuvlar
 echo   3 - Qayta yoqish
 echo   4 - To'xtatish
 echo   5 - Token yoki admin ID ni almashtirish
-echo   6 - Boshqa server kiritish
+echo   6 - Kompyuterdagi bazani serverga ko'chirish
+echo   7 - Serverga kirish [terminal]
+echo   8 - Boshqa server kiritish
 echo   0 - Chiqish
 echo.
 set "C="
@@ -45,55 +48,81 @@ if "%C%"=="2" goto status
 if "%C%"=="3" goto restart
 if "%C%"=="4" goto stop
 if "%C%"=="5" goto token
-if "%C%"=="6" goto ask
+if "%C%"=="6" goto data
+if "%C%"=="7" goto shell
+if "%C%"=="8" goto ask
 if "%C%"=="0" exit /b 0
 goto menu
 
 :install
-if exist "data\kinobot.db" (
-  2>nul (>>"data\kinobot.db" (call )) || goto running
-)
 echo.
-echo Server paroli 2 marta so'raladi. Yozganingizda ekranda ko'rinmaydi, bu normal.
+echo Server paroli so'raladi. Yozganingizda ekranda ko'rinmaydi, bu normal.
 echo Birinchi safar bot tokeni va ID raqamingiz ham so'raladi.
 echo.
-set "PACK=%TEMP%\kinobot.tgz"
-"%SystemRoot%\System32\tar.exe" -czf "%PACK%" --exclude=venv --exclude=__pycache__ --exclude=bot.log* --exclude=server.txt --exclude=.env .
+ssh -t %SSHOPT% %LOGIN%@%IP% "S=; [ $(id -u) = 0 ] || S=sudo; if command -v kinobot >/dev/null; then kinobot update; else command -v git >/dev/null || { $S apt-get update -qq; $S apt-get install -y -qq git; }; { [ -d ~/kinobot2 ] && git -C ~/kinobot2 pull --ff-only || git clone %REPO% ~/kinobot2; } && bash ~/kinobot2/server_install.sh; fi"
 if errorlevel 1 goto failed
-scp %SSHOPT% "%PACK%" %LOGIN%@%IP%:kinobot.tgz
+goto menu
+
+:status
+ssh -t %SSHOPT% %LOGIN%@%IP% "kinobot status"
+if errorlevel 1 goto failed
+goto menu
+
+:restart
+ssh -t %SSHOPT% %LOGIN%@%IP% "kinobot restart"
+if errorlevel 1 goto failed
+goto menu
+
+:stop
+ssh -t %SSHOPT% %LOGIN%@%IP% "kinobot stop"
+if errorlevel 1 goto failed
+goto menu
+
+:token
+ssh -t %SSHOPT% %LOGIN%@%IP% "kinobot token"
+if errorlevel 1 goto failed
+goto menu
+
+:shell
+ssh -t %SSHOPT% %LOGIN%@%IP%
+goto menu
+
+:data
+if not exist "data\kinobot.db" (
+  echo.
+  echo Bu kompyuterda baza topilmadi.
+  goto menu
+)
+2>nul (>>"data\kinobot.db" (call )) || goto running
+echo.
+echo Kompyuterdagi kino, kanal va foydalanuvchilar serverga qo'yiladi.
+echo Serverdagi hozirgi baza o'chmaydi, alohida papkaga olib qo'yiladi.
+set "Y="
+set /p "Y=Davom etamizmi? [ha/yoq]: "
+if /i not "%Y%"=="ha" goto menu
+echo Server paroli 2 marta so'raladi.
+set "PACK=%TEMP%\kinobot_data.tgz"
+"%SystemRoot%\System32\tar.exe" -czf "%PACK%" --exclude=bot.log* --exclude=backup.db -C data .
+if errorlevel 1 goto failed
+scp %SSHOPT% "%PACK%" %LOGIN%@%IP%:kinobot_data.tgz
 if errorlevel 1 (
   del "%PACK%" >nul 2>&1
   goto failed
 )
 del "%PACK%" >nul 2>&1
-ssh -t %SSHOPT% %LOGIN%@%IP% "umask 077; rm -rf ~/kinobot_new; mkdir ~/kinobot_new; tar -xzf ~/kinobot.tgz -C ~/kinobot_new; if [ $(id -u) = 0 ]; then bash ~/kinobot_new/server_install.sh; else sudo bash ~/kinobot_new/server_install.sh; fi; R=$?; rm -rf ~/kinobot_new ~/kinobot.tgz; exit $R"
+ssh -t %SSHOPT% %LOGIN%@%IP% "umask 077; rm -rf ~/kb_data; mkdir ~/kb_data; tar -xzf ~/kinobot_data.tgz -C ~/kb_data; kinobot data ~/kb_data; R=$?; rm -rf ~/kb_data ~/kinobot_data.tgz; exit $R"
 if errorlevel 1 goto failed
-goto menu
-
-:status
-ssh -t %SSHOPT% %LOGIN%@%IP% "S=; [ $(id -u) = 0 ] || S=sudo; $S systemctl --no-pager -n 0 status kinobot; $S journalctl -u kinobot -n 25 --no-pager -o cat"
-goto menu
-
-:restart
-ssh -t %SSHOPT% %LOGIN%@%IP% "S=; [ $(id -u) = 0 ] || S=sudo; $S systemctl restart kinobot && echo Qayta yoqildi."
-goto menu
-
-:stop
-ssh -t %SSHOPT% %LOGIN%@%IP% "S=; [ $(id -u) = 0 ] || S=sudo; $S systemctl stop kinobot && echo Toxtatildi."
-goto menu
-
-:token
-ssh -t %SSHOPT% %LOGIN%@%IP% "S=; [ $(id -u) = 0 ] || S=sudo; $S test -f /opt/kinobot/server_install.sh && $S bash /opt/kinobot/server_install.sh token || echo Amal bajarilmadi. Bot ornatilmagan bolsa, avval 1 ni tanlang."
 goto menu
 
 :running
 echo.
-echo Bot hozir shu kompyuterda ishlayapti. Avval start.bat oynasini yoping, keyin 1 ni qaytadan bosing.
+echo Bot hozir shu kompyuterda ishlayapti. Avval start.bat oynasini yoping, keyin qaytadan urinib ko'ring.
 goto menu
 
 :failed
 echo.
-echo BO'LMADI. Yuqoridagi yozuvni o'qing: IP, login yoki parol xato bo'lishi mumkin.
+echo BO'LMADI. Yuqoridagi yozuvni o'qing: IP, login yoki parol xato,
+echo yoki bot serverga hali o'rnatilmagan bo'lishi mumkin [avval 1 ni tanlang].
 goto menu
 
 :nossh

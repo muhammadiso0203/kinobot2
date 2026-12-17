@@ -66,16 +66,29 @@ Har kuni bosh adminga baza nusxasi keladi. Tiklash: botni to'xtating, `data` ich
 
 ## Serverga (VPS) qo'yish
 
-1. **Ubuntu 24.04** o'rnatilgan VPS oling. Eng arzon tarif (1 GB xotira) yetadi.
-2. Kompyuterda `start.bat` oynasini yoping.
-3. `server.bat` ni oching, server IP va loginini yozing, keyin **1** ni bosing.
-4. Server paroli, so'ng bot tokeni va ID raqamingizni shu oynaning o'zida kiritasiz.
+**Ubuntu 24.04** o'rnatilgan VPS kerak, eng arzon tarif (1 GB xotira) yetadi. Serverga kirib, shularni yozing:
 
-Kod va baza serverga ko'chadi, token esa kompyuterdan **olinmaydi**, uni serverga o'zingiz kiritasiz (keyin almashtirish: **5**).
-Kod o'zgarganda yana **1** ni bosasiz: serverdagi baza va token saqlanib qoladi.
-Holatini ko'rish, qayta yoqish va to'xtatish ham shu menyuda.
+```bash
+sudo apt update && sudo apt install -y git
+cd ~
+git clone https://github.com/muhammadiso0203/kinobot2.git
+bash kinobot2/server_install.sh
+```
+
+Birinchi safar bot tokeni va ID raqamingiz so'raladi. `TAYYOR!` chiqsa, bot ishlayapti va server o'chib yonsa ham o'zi yoqiladi.
+
+Keyin serverda boshqarish:
+
+| Buyruq | Vazifasi |
+|---|---|
+| `kinobot status` | Holati va oxirgi yozuvlar |
+| `kinobot update` | GitHub'dan yangilash (baza va token saqlanadi) |
+| `kinobot restart` | Qayta yoqish |
+| `kinobot stop` / `kinobot start` | To'xtatish / yoqish |
+| `kinobot token` | Token yoki admin ID ni almashtirish |
+
+Windows'dan shularning o'zini `server.bat` menyusi orqali ham qilish mumkin. Baza (kinolar, kanallar, foydalanuvchilar)
+GitHub'da yo'q, uni kompyuterdan ko'chirish uchun: `server.bat` → **6**.
 
 Bot bir vaqtda faqat **bitta** joyda ishlasin: serverga qo'ygach `start.bat` ni ochmang, aks holda Telegram
 "Conflict" xatosini beradi.
-
-Serverdagi joyi: `/opt/kinobot`, xizmat nomi: `kinobot`.
